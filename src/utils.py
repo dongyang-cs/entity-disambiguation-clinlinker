@@ -4,6 +4,10 @@ from typing import Dict, List, Tuple, Optional
 from crossEncoder import CrossEncoderReranker
 from metrics import calculate_topk_accuracy
 from logger import setup_custom_logger
+
+from tool import SnomedGraph
+import path 
+import config
 """
 Author: Fernando Gallego
 Affiliation: Researcher at the Computational Intelligence (ICB) Group, University of Málaga
@@ -75,8 +79,40 @@ def read_rrf_file_in_chunks(
     df = pd.concat(chunk_list, ignore_index=True)
     return df
 
+class Snomed_Dataset:
+    def __init__(self):
+        # snomed_graph = get_snomed_graph()
+        self.dev_annotations = pd.read_csv(path.snomed_dev_annotation)
+        self.train_annotations = pd.read_csv(path.snomed_train_annotation)
+        self.dev_notes = pd.read_csv(path.snomed_dev_note)
+        self.train_notes = pd.read_csv(path.snomed_train_note)
+        self.terms = pd.read_csv(path.snomed_terms)
+
+        
+    
+    def _annotation(self, annotation, note):
+        annotation_with_terms = annotation.copy()
+        annotation_with_terms["term"] = annotation_with_terms.apply(
+            lambda row: note.loc[note["note_id"] == row["note_id"], "text"].values[0][row["start"]:row["end"]],
+            axis=1
+        )
+        annotation_with_terms = annotation_with_terms.dropna(subset=["term"], inplace=False)
+        return annotation_with_terms
+    
+    def get_dataset(self):
+        dev_annotations = self._annotation(self.dev_annotations, self.dev_notes)
+        train_annotations = self._annotation(self.train_annotations, self.train_notes)
+        dev_annotations.rename(columns={"concept_id": "code"}, inplace=True)
+        train_annotations.rename(columns={"concept_id": "code"}, inplace=True)
+        self.terms.rename(columns={"concept_id": "code"}, inplace=True)
+        self.terms.rename(columns={"concept_name": "term"}, inplace=True)
+        return dev_annotations, train_annotations, self.terms
+
+
+
+
 def load_corpus_data(
-    base_path: str, 
+    # base_path: str, 
     corpus: str) -> Tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """
     Load test, train, and gazetteer data for a specific corpus.
@@ -91,22 +127,28 @@ def load_corpus_data(
     Raises:
         ValueError: If the corpus is not supported.
     """
+
+    if corpus == config.corpus.snomedct.value:
+        sd = Snomed_Dataset()
+        return sd.get_dataset()
+
     corpus_paths = {
         "SympTEMIST": {
-            "test": f"{base_path}/SympTEMIST/symptemist-complete_240208/symptemist_test/subtask2-linking/symptemist_tsv_test_subtask2.tsv",
-            "train": f"{base_path}/SympTEMIST/symptemist-complete_240208/symptemist_train/subtask2-linking/symptemist_tsv_train_subtask2_complete.tsv",
-            "gaz": f"{base_path}/SympTEMIST/symptemist-complete_240208/symptemist_gazetteer/symptemist_gazetter_snomed_ES_v2.tsv"
+            "test": f"{path.data}/SympTEMIST/symptemist-complete_240208/symptemist_test/subtask2-linking/symptemist_tsv_test_subtask2.tsv",
+            "train": f"{path.data}/SympTEMIST/symptemist-complete_240208/symptemist_train/subtask2-linking/symptemist_tsv_train_subtask2_complete.tsv",
+            "gaz": f"{path.data}/SympTEMIST/symptemist-complete_240208/symptemist_gazetteer/symptemist_gazetter_snomed_ES_v2.tsv"
         },
         "MedProcNER": {
-            "test": f"{base_path}/MedProcNER/medprocner_gs_train+test+gazz+multilingual+crossmap_230808/medprocner_test/tsv/medprocner_tsv_test_subtask2.tsv",
-            "train": f"{base_path}/MedProcNER/medprocner_gs_train+test+gazz+multilingual+crossmap_230808/medprocner_train/tsv/medprocner_tsv_train_subtask2.tsv",
-            "gaz": f"{base_path}/MedProcNER/medprocner_gs_train+test+gazz+multilingual+crossmap_230808/medprocner_gazetteer/gazzeteer_medprocner_v1_noambiguity.tsv"
+            "test": f"{path.data}/MedProcNER/medprocner_gs_train+test+gazz+multilingual+crossmap_230808/medprocner_test/tsv/medprocner_tsv_test_subtask2.tsv",
+            "train": f"{path.data}/MedProcNER/medprocner_gs_train+test+gazz+multilingual+crossmap_230808/medprocner_train/tsv/medprocner_tsv_train_subtask2.tsv",
+            "gaz": f"{path.data}/MedProcNER/medprocner_gs_train+test+gazz+multilingual+crossmap_230808/medprocner_gazetteer/gazzeteer_medprocner_v1_noambiguity.tsv"
         },
         "DisTEMIST": {
-            "test": f"{base_path}/DisTEMIST/distemist_zenodo/test_annotated/subtrack2_linking/distemist_subtrack2_test_linking.tsv",
-            "train": f"{base_path}/DisTEMIST/distemist_zenodo/training/subtrack2_linking/distemist_subtrack2_training2_linking.tsv",
-            "gaz": f"{base_path}/DisTEMIST/dictionary_distemist.tsv"
+            "test": f"{path.data}/DisTEMIST/distemist_zenodo/test_annotated/subtrack2_linking/distemist_subtrack2_test_linking.tsv",
+            "train": f"{path.data}/DisTEMIST/distemist_zenodo/training/subtrack2_linking/distemist_subtrack2_training2_linking.tsv",
+            "gaz": f"{path.data}/DisTEMIST/dictionary_distemist.tsv"
         }
+        
     }
 
     if corpus not in corpus_paths:
@@ -352,3 +394,14 @@ def calculate_fscore(gold_standard, predictions, task, logger=None):
         logger.info(f"Final scores: {scores['total']}")
 
     return scores
+
+def get_snomed_graph():
+    graph_path = (path.data/"snomed_graph"/"SnomedCT_InternationalRF2_PRODUCTION_20230531T120000Z_Challenge_Edition").as_posix()
+    graph_gml = (path.data/"snomed_graph"/"snomed_ct.gml")
+
+    if graph_gml.exists():
+        snomed_graph = SnomedGraph.from_serialized(graph_gml.as_posix())
+    else:
+        snomed_graph = SnomedGraph.from_rf2(graph_path)
+        snomed_graph.save(graph_gml)
+    return snomed_graph

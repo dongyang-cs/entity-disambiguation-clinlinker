@@ -105,13 +105,14 @@ class CrossEncoderReranker(CrossEncoder):
         logger.info("Transformation complete.")
         return transformed_samples
 
-    def train(
+
+    def train_model(
         self,
         df_hard_triplets: pd.DataFrame,
         output_path: str,
         batch_size: int,
         epochs: int,
-        evaluator_type: Optional[str] = None,
+        evaluator_type: Optional[str] = "BinaryClassificationEvaluator",
         optimizer_parameters: Dict[str, float] = {"lr": 1e-5},
         weight_decay: float = 0.01,
         evaluation_steps: int = 10000,

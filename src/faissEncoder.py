@@ -8,7 +8,7 @@ from huggingface_hub import login
 from logger import setup_custom_logger
 from typing import List, Tuple, Dict, Optional
 
-
+import path
 """
 Author: Fernando Gallego, Guillermo López García & Luis Gasco Sánchez
 Affiliation: Researcher at the Computational Intelligence (ICB) Group, University of Málaga & Barcelona Supercomputing Center (BSC)
@@ -115,7 +115,7 @@ class FaissEncoder:
         model = self.model.module if isinstance(self.model, torch.nn.DataParallel) else self.model
 
         progress = tqdm(range(0, len(texts), batch_size), desc="Encoding texts", disable=self.verbose == 0)
-        for i in progress:
+        for i in tqdm(progress):
             batch_texts = texts[i:i + batch_size]
             inputs = self.tokenizer(
                 batch_texts,
@@ -142,7 +142,14 @@ class FaissEncoder:
         Parameters:
             batch_size (int): Batch size for encoding. Defaults to 32.
         """
-        embeddings = self.encode(self.arr_text, batch_size).astype('float32')
+        if path.output_faiss_embedding.exists():
+            embeddings = np.load(path.output_faiss_embedding.as_posix())
+            logger.info("FAISS embedding already fitted.")
+        else:
+            logger.info("start encodding faiss embedding")
+            embeddings = self.encode(self.arr_text, batch_size).astype('float32')
+            np.save(path.output_faiss_embedding.as_posix(), embeddings)
+
         index_cls = faiss.IndexFlatL2 if self.f_type == "FlatL2" else faiss.IndexFlatIP
         index = index_cls(embeddings.shape[1])
 
@@ -152,6 +159,7 @@ class FaissEncoder:
         self.faiss_index = faiss.IndexIDMap(index)
         self.faiss_index.add_with_ids(embeddings, self.arr_text_id)
         logger.info("FAISS index fitted successfully.")
+        # self.faiss_index.save(path.faiss_index.as_posix())
 
     def get_candidates(
         self,
@@ -170,13 +178,25 @@ class FaissEncoder:
         Returns:
             Tuple: Unique candidates, corresponding codes, and similarity scores.
         """
+
         if not hasattr(self, 'faiss_index'):
             raise AttributeError("FAISS index is not initialized. Run 'fit_faiss' first.")
 
-        embeddings = self.encode(texts, batch_size).astype('float32')
+        if not texts:
+            raise ValueError("The list of texts is empty.")
+        logger.info("start encode ")
+        if path.output_searching_embedding.exists():
+            embeddings = np.load(path.output_searching_embedding.as_posix())
+        else:
+            logger.info("start encodding faiss embedding")
+            embeddings = self.encode(texts, batch_size).astype('float32')
+            # embeddings = self.encode(self.arr_text, batch_size).astype('float32')
+            np.save(path.output_searching_embedding.as_posix(), embeddings)
+        
         if self.f_type == "FlatIP":
             faiss.normalize_L2(embeddings)
 
+        logger.info("start searching ")
         sim, indices = self.faiss_index.search(embeddings, k)
         return self._process_results(indices, sim, k)
 
@@ -199,7 +219,7 @@ class FaissEncoder:
         """
         candidates, candidates_codes, candidates_sims = [], [], []
 
-        for idx_list, sim_list in zip(indices, sim):
+        for idx_list, sim_list in tqdm(zip(indices, sim)):
             seen = set()
             unique_candidates, unique_codes, unique_sims = [], [], []
             for idx, score in zip(idx_list, sim_list):
