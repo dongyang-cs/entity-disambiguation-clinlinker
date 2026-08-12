@@ -112,10 +112,10 @@ class CrossEncoderReranker(CrossEncoder):
         output_path: str,
         batch_size: int,
         epochs: int,
-        evaluator_type: Optional[str] = "BinaryClassificationEvaluator",
+        evaluator_type: Optional[str] = None,
         optimizer_parameters: Dict[str, float] = {"lr": 1e-5},
         weight_decay: float = 0.01,
-        evaluation_steps: int = 10000,
+        evaluation_steps: int = 0,
         save_best_model: bool = True,
         test_size: Optional[float] = None
     ) -> None:
@@ -165,7 +165,8 @@ class CrossEncoderReranker(CrossEncoder):
             epochs=epochs,
             optimizer_params=optimizer_parameters,
             weight_decay=weight_decay,
-            evaluation_steps=evaluation_steps,
+            # evaluation_steps=evaluation_steps,
+            # eval_strategy = "no",
             warmup_steps=int(len(train_samples) / batch_size * epochs * 0.1),
             output_path=output_path,
             save_best_model=save_best_model

@@ -9,3 +9,4 @@ class corpus(Enum):
 
 class model(Enum):
     sapbert = 'cambridgeltl/SapBERT-UMLS-2020AB-all-lang-from-XLMR-large'
+    sap_base = 'cambridgeltl/SapBERT-from-PubMedBERT-fulltext'

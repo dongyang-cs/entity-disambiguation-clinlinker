@@ -25,18 +25,18 @@ def parse_args() -> argparse.Namespace:
     """
     parser = argparse.ArgumentParser(description="Train a cross-encoder model for entity linking.")
     parser.add_argument('--corpus', type=str, default='snomedct', help='Name of the corpus to process')
-    parser.add_argument('--model_path', type=str, default= config.model.sapbert.value, help='Model path for FAISS encoder and cross encoder')
+    parser.add_argument('--model_path', type=str, default= config.model.sap_base.value, help='Model path for FAISS encoder and cross encoder')
     parser.add_argument('--hard_triplets_type', type=str, choices=['top', 'sim'], default='sim', help='Type of hard triplets to generate')
     parser.add_argument('--batch_size', type=int, default=128, help='Training batch size')
     parser.add_argument('--max_length', type=int, default=128, help='Maximum sequence length for the model')
     parser.add_argument('--epochs', type=int, default=1, help='Number of training epochs')
     parser.add_argument('--candidates', type=int, default=200, help='Number of candidates to generate')
     parser.add_argument('--num_negatives', type=int, default=200, help='Number of negative samples')
-    parser.add_argument('--f_type', type=str, default='FlatIP', help='FAISS index type')
+    parser.add_argument('--f_type', type=str, default='FlatL2', help='FAISS index type')
     parser.add_argument('--lr', type=float, default=2e-5, help='Learning rate')
     parser.add_argument('--weight_decay', type=float, default=0.01, help='Optimizer weight decay')
     parser.add_argument('--eval_steps', type=int, default=250000, help='Evaluation steps')
-    parser.add_argument('--test_size', default=0.2, type=float, help='Fraction of the data to be used as test set (optional)')
+    parser.add_argument('--test_size', default=0, type=float, help='Fraction of the data to be used as test set (optional)')
     parser.add_argument('--log_file', type=str, default=None, help='File to log to (defaults to console if not provided)')
     return parser.parse_args()
 
@@ -120,7 +120,7 @@ def train_cross_encoder(
     )
     output_path = os.path.join(
         f"{path.output_model/args.corpus}",
-        f"cef_{args.corpus.lower()}_{args.hard_triplets_type}_cand_{args.num_negatives}_epoch_{args.epochs}_bs_{args.batch_size}"
+        f"cef_{args.corpus.lower()}_{args.hard_triplets_type}_{args.f_type}_cand_{args.num_negatives}_epoch_{args.epochs}_bs_{args.batch_size}"
     )
     cross_encoder.train_model(
         df_hard_triplets, output_path, args.batch_size, args.epochs,

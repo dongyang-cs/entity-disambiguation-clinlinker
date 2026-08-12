@@ -142,13 +142,13 @@ class FaissEncoder:
         Parameters:
             batch_size (int): Batch size for encoding. Defaults to 32.
         """
-        if path.output_faiss_embedding.exists():
-            embeddings = np.load(path.output_faiss_embedding.as_posix())
-            logger.info("FAISS embedding already fitted.")
-        else:
-            logger.info("start encodding faiss embedding")
-            embeddings = self.encode(self.arr_text, batch_size).astype('float32')
-            np.save(path.output_faiss_embedding.as_posix(), embeddings)
+        # if path.output_faiss_embedding.exists():
+        #     embeddings = np.load(path.output_faiss_embedding.as_posix())
+        #     logger.info("FAISS embedding already fitted.")
+        # else:
+        logger.info("start encodding faiss embedding")
+        embeddings = self.encode(self.arr_text, batch_size).astype('float32')
+        np.save(path.output_faiss_embedding.as_posix(), embeddings)
 
         index_cls = faiss.IndexFlatL2 if self.f_type == "FlatL2" else faiss.IndexFlatIP
         index = index_cls(embeddings.shape[1])
@@ -185,13 +185,13 @@ class FaissEncoder:
         if not texts:
             raise ValueError("The list of texts is empty.")
         logger.info("start encode ")
-        if path.output_searching_embedding.exists():
-            embeddings = np.load(path.output_searching_embedding.as_posix())
-        else:
-            logger.info("start encodding faiss embedding")
-            embeddings = self.encode(texts, batch_size).astype('float32')
-            # embeddings = self.encode(self.arr_text, batch_size).astype('float32')
-            np.save(path.output_searching_embedding.as_posix(), embeddings)
+        # if path.output_searching_embedding.exists():
+        #     embeddings = np.load(path.output_searching_embedding.as_posix())
+        # else:
+        logger.info("start encodding faiss embedding")
+        embeddings = self.encode(texts, batch_size).astype('float32')
+        # embeddings = self.encode(self.arr_text, batch_size).astype('float32')
+        # np.save(path.output_searching_embedding.as_posix(), embeddings)
         
         if self.f_type == "FlatIP":
             faiss.normalize_L2(embeddings)
